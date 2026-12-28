@@ -56,6 +56,7 @@ from Abus_BigData_Cal.workshopReportDetailLock import router as workshopReportDe
 from Abus_BigData_Cal.workshopRealTimeInventory import router as workshopRealTimeInventory_router
 from Abus_BigData_Cal.finishedProductOrderReductionHistory import router as finishedProductOrderReductionHistory_router
 from Abus_BigData_Cal.workorderQuery import router as workorderQuery_router
+from Abus_BigData_Cal.processReportException import router as processReportException_router
 from Abus_BigData_Cal import file_api, category, miniproduct, systemproject, video
 from routers.attire_inventory import router as attire_inventory_router
 app = FastAPI()
@@ -143,6 +144,7 @@ app.include_router(workshopReportDetailLock_router)
 app.include_router(workshopRealTimeInventory_router)
 app.include_router(finishedProductOrderReductionHistory_router)
 app.include_router(workorderQuery_router)
+app.include_router(processReportException_router)
 app.include_router(file_api.router)
 app.include_router(category.router)
 app.include_router(miniproduct.router)

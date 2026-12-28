@@ -54,6 +54,7 @@ import WorkshopRealTimeInventory from '../pages/APS_Stat/workshopRealTimeInvento
 import FinishedProductOrderReductionHistory from '../pages/APS_Stat/finishedProductOrderReductionHistory.vue';
 import file from '../pages/John/file.vue';
 import AttireInventory from '../pages/John/attireInventory.vue';
+import ProcessReportException from '../pages/APS_Stat/processReportException.vue';
 
 Vue.use(VueRouter);
 
@@ -173,6 +174,24 @@ const routes = [
     path: '/aluminumDoorLockInventory',
     name: 'AluminumDoorLockInventory',
     component: AluminumDoorLockInventory,
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/processReportException/deliveredNotReported',
+    name: 'ProcessReportException_deliveredNotReported',
+    component: ProcessReportException,
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/processReportException/timeEarly',
+    name: 'ProcessReportException_timeEarly',
+    component: ProcessReportException,
+    meta: { requiresAuth: true }
+  },
+  {
+    path: '/processReportException/qtyMore',
+    name: 'ProcessReportException_qtyMore',
+    component: ProcessReportException,
     meta: { requiresAuth: true }
   },
   {

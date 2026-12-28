@@ -431,6 +431,28 @@ export default {
                   ]
                 },
                 {
+                  name: '车间报工异常统计',
+                  icon: require('../pages/photo/data.png'),
+                  isExpanded: false,
+                  children: [
+                    {
+                      name: '已落货未报工',
+                      icon: require('../pages/photo/data.png'),
+                      path: '/processReportException/deliveredNotReported'
+                    },
+                    {
+                      name: '后工序报工时间早于前工序',
+                      icon: require('../pages/photo/data.png'),
+                      path: '/processReportException/timeEarly'
+                    },
+                    {
+                      name: '后工序报工数量大于前工序',
+                      icon: require('../pages/photo/data.png'),
+                      path: '/processReportException/qtyMore'
+                    }
+                  ]
+                },
+                {
                   name: '车间实时库存',
                   icon: require('../pages/photo/data.png'),
                   path: '/workshopRealTimeInventory'
@@ -681,6 +703,28 @@ export default {
                       name: '基于派工单查订单和报工',
                       icon: require('../pages/photo/data.png'),
                       path: '/workshopReportDetail/JobOrder'
+                    }
+                  ]
+                },
+                {
+                  name: '车间报工异常统计',
+                  icon: require('../pages/photo/data.png'),
+                  isExpanded: false,
+                  children: [
+                    {
+                      name: '已落货未报工',
+                      icon: require('../pages/photo/data.png'),
+                      path: '/processReportException/deliveredNotReported'
+                    },
+                    {
+                      name: '后工序报工时间早于前工序',
+                      icon: require('../pages/photo/data.png'),
+                      path: '/processReportException/timeEarly'
+                    },
+                    {
+                      name: '后工序报工数量大于前工序',
+                      icon: require('../pages/photo/data.png'),
+                      path: '/processReportException/qtyMore'
                     }
                   ]
                 },

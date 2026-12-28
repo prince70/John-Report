@@ -1,0 +1,14 @@
+pandas\io\sql.py:914: UserWarning: pandas only supports SQLAlchemy connectable (engine/connection) or database string URI or sqlite3 DBAPI2 connection. Other DBAPI2 objects are not tested. Please consider using SQLAlchemy.
+pandas\io\sql.py:914: UserWarning: pandas only supports SQLAlchemy connectable (engine/connection) or database string URI or sqlite3 DBAPI2 connection. Other DBAPI2 objects are not tested. Please consider using SQLAlchemy.
+pandas\io\sql.py:914: UserWarning: pandas only supports SQLAlchemy connectable (engine/connection) or database string URI or sqlite3 DBAPI2 connection. Other DBAPI2 objects are not tested. Please consider using SQLAlchemy.
+程序目录：E:\Desktop_Backup\ABUS_WEB\John-Report\fastAPI\ProcessReporting
+输出目录：E:\Desktop_Backup\ABUS_WEB\John-Report\fastAPI\ProcessReporting\output
+[09:44:41] 找 确定交期 2026-11-28 ~ 2026-12-28 的订单（11月28日至12月28日）
+  订单 3658 个；派工单 140139 行 / 3658 个订单
+  线外工序表料号 51549 个；料品名称/规格有多种的料号 107 个（取出现最多的）
+  料品编码 23686 个，工序表查不到的工单 11 张
+  报工汇总 114714 个工单
+  已落货未完成 1044 行（原始 1106 行，整行去重后；其中本工序查到 proccess 的 973 行）
+  工序行 125701；已匹配 107951；无工单 17750；订单×编码 16279 条；工序线 16279 行；数量规则不满足 5182 行；时间规则不满足 8977 行
+[09:47:18] 已输出：E:\Desktop_Backup\ABUS_WEB\John-Report\fastAPI\ProcessReporting\output\全车间_订单工序报工_11月28日至12月28日_20261228_0946.xlsx（耗时 157.2s）
+运行完成，按回车退出...
