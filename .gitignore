@@ -36,3 +36,16 @@ logs/
 # 系统文件
 Thumbs.db
 .DS_Store
+
+# AI 工作记录
+.workbuddy/
+
+# 报表生成产物与运行时缓存
+fastAPI/ProcessReporting/output/
+fastAPI/data/cache/
+fastAPI/demo1/Abus_BigData_Cal/data/
+fastAPI/demo1/static/uploads/
+fastAPI/demo1/static/videos/
+
+# Excel 临时锁文件
+~$*
