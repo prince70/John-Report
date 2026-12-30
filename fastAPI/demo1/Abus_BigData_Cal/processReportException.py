@@ -369,6 +369,8 @@ def query(
     exception_type: str = Query(..., alias="异常类型"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
+    排序列: Optional[str] = Query(None),
+    排序方向: Optional[str] = Query(None),
     订单批号: Optional[str] = Query(None),
     料品编码: Optional[str] = Query(None),
     料品名称: Optional[str] = Query(None),
@@ -394,6 +396,26 @@ def query(
         "异常车间": 异常车间, "交期开始": 交期开始, "交期结束": 交期结束,
     }
     filtered = _apply_filters(_load_df(path), exception_type, params)
+
+    # 排序：作用于全部筛选结果后再分页（与 Excel 对整列排序一致）
+    if 排序列 and 排序列 in DISPLAY_COLUMNS and 排序方向 in ("ascending", "descending"):
+        sort_col = 排序列
+        # 数值列转数值排序，其余按字符串；空值统一排最后
+        if sort_col in ("工序数", "已报工工序数", "差值"):
+            # 差值等列可能带单位后缀（如 "584869 s"），先剥离非数字字符再转数值
+            num = filtered[sort_col].astype(str).str.replace(r"[^0-9.\-]", "", regex=True)
+            filtered = filtered.assign(_sort_key=pd.to_numeric(num, errors="coerce"))
+            sort_col = "_sort_key"
+        else:
+            filtered = filtered.assign(_sort_key=filtered[排序列].astype(str))
+            sort_col = "_sort_key"
+        filtered = filtered.sort_values(
+            by=sort_col,
+            ascending=(排序方向 == "ascending"),
+            na_position="last",
+            kind="stable",
+        ).drop(columns=["_sort_key"])
+
     total = len(filtered)
     start = (page - 1) * page_size
     rows = [_clean(r) for r in filtered.iloc[start:start + page_size].to_dict("records")]

@@ -102,29 +102,30 @@
             size="small"
             style="width: 100%"
             :header-cell-style="{ background: '#eef1f6', color: '#606266' }"
+            @sort-change="handleSortChange"
           >
             <el-table-column type="index" label="序号" width="60" align="center" :index="indexMethod" />
-            <el-table-column prop="订单批号" label="订单批号" min-width="150" show-overflow-tooltip />
-            <el-table-column prop="确定交期" label="确定交期" width="105" align="center" />
-            <el-table-column prop="料品编码" label="料品编码" min-width="160" show-overflow-tooltip />
-            <el-table-column prop="料品名称" label="料品名称" min-width="110" show-overflow-tooltip />
-            <el-table-column prop="料品规格" label="料品规格" min-width="190" show-overflow-tooltip />
-            <el-table-column prop="工序数" label="工序数" width="80" align="center">
+            <el-table-column prop="订单批号" label="订单批号" min-width="150" show-overflow-tooltip sortable="custom" />
+            <el-table-column prop="确定交期" label="确定交期" width="105" align="center" sortable="custom" />
+            <el-table-column prop="料品编码" label="料品编码" min-width="160" show-overflow-tooltip sortable="custom" />
+            <el-table-column prop="料品名称" label="料品名称" min-width="110" show-overflow-tooltip sortable="custom" />
+            <el-table-column prop="料品规格" label="料品规格" min-width="190" show-overflow-tooltip sortable="custom" />
+            <el-table-column prop="工序数" label="工序数" width="80" align="center" sortable="custom">
               <template #default="s">{{ s.row.工序数 || '-' }}</template>
             </el-table-column>
-            <el-table-column prop="已报工工序数" label="已报工工序数" width="105" align="center">
+            <el-table-column prop="已报工工序数" label="已报工工序数" width="105" align="center" sortable="custom">
               <template #default="s">{{ s.row.已报工工序数 || '-' }}</template>
             </el-table-column>
-            <el-table-column prop="前工序" label="前工序" min-width="180" show-overflow-tooltip>
+            <el-table-column prop="前工序" label="前工序" min-width="180" show-overflow-tooltip sortable="custom">
               <template #default="s">{{ s.row.前工序 || '-' }}</template>
             </el-table-column>
-            <el-table-column prop="本工序" label="本工序" min-width="180" show-overflow-tooltip />
-            <el-table-column prop="异常原因" label="异常原因" min-width="170" show-overflow-tooltip />
-            <el-table-column prop="差值" label="差值" width="95" align="center">
+            <el-table-column prop="本工序" label="本工序" min-width="180" show-overflow-tooltip sortable="custom" />
+            <el-table-column prop="异常原因" label="异常原因" min-width="170" show-overflow-tooltip sortable="custom" />
+            <el-table-column prop="差值" label="差值" width="95" align="center" sortable="custom">
               <template #default="s">{{ s.row.差值 || '-' }}</template>
             </el-table-column>
-            <el-table-column prop="异常车间" label="异常车间" min-width="140" show-overflow-tooltip />
-            <el-table-column prop="备注" label="备注" min-width="200" show-overflow-tooltip />
+            <el-table-column prop="异常车间" label="异常车间" min-width="140" show-overflow-tooltip sortable="custom" />
+            <el-table-column prop="备注" label="备注" min-width="200" show-overflow-tooltip sortable="custom" />
           </el-table>
 
           <div class="pagination-row">
@@ -172,6 +173,8 @@ export default {
       pageSize: 50,
       loading: false,
       generating: false,
+      sortProp: '',
+      sortOrder: '',
       exporting: false,
       loaded: false,
       pollTimer: null,
@@ -219,6 +222,8 @@ export default {
     },
     init() {
       this.resetFilters()
+      this.sortProp = ''
+      this.sortOrder = ''
       this.page = 1
       // 进入子页面只加载 output 里最新的 Excel 数据，不触发 exe
       this.loadStatus()
@@ -341,6 +346,10 @@ export default {
         page: this.page,
         page_size: this.pageSize
       }
+      if (this.sortProp && this.sortOrder) {
+        params.排序列 = this.sortProp
+        params.排序方向 = this.sortOrder
+      }
       TEXT_KEYS.forEach(k => {
         if (this.filters[k]) params[k] = this.filters[k]
       })
@@ -372,6 +381,13 @@ export default {
       } finally {
         this.loading = false
       }
+    },
+    // 列排序：点击表头切换 升序->降序->取消，回到第 1 页重新查询
+    handleSortChange({ prop, order }) {
+      this.sortProp = order ? prop : ''
+      this.sortOrder = order || ''
+      this.page = 1
+      this.loadData()
     },
     searchData() {
       this.page = 1
