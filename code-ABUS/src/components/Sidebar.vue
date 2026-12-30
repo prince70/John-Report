@@ -436,17 +436,17 @@ export default {
                   isExpanded: false,
                   children: [
                     {
-                      name: '已落货未报工',
+                      name: '已落货未完成',
                       icon: require('../pages/photo/data.png'),
                       path: '/processReportException/deliveredNotReported'
                     },
                     {
-                      name: '后工序报工时间早于前工序',
+                      name: '本工序报工时间早于前工序',
                       icon: require('../pages/photo/data.png'),
                       path: '/processReportException/timeEarly'
                     },
                     {
-                      name: '后工序报工数量大于前工序',
+                      name: '本工序报工数量多于前工序',
                       icon: require('../pages/photo/data.png'),
                       path: '/processReportException/qtyMore'
                     }
@@ -712,17 +712,17 @@ export default {
                   isExpanded: false,
                   children: [
                     {
-                      name: '已落货未报工',
+                      name: '已落货未完成',
                       icon: require('../pages/photo/data.png'),
                       path: '/processReportException/deliveredNotReported'
                     },
                     {
-                      name: '后工序报工时间早于前工序',
+                      name: '本工序报工时间早于前工序',
                       icon: require('../pages/photo/data.png'),
                       path: '/processReportException/timeEarly'
                     },
                     {
-                      name: '后工序报工数量大于前工序',
+                      name: '本工序报工数量多于前工序',
                       icon: require('../pages/photo/data.png'),
                       path: '/processReportException/qtyMore'
                     }

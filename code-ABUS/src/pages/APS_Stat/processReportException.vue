@@ -67,6 +67,7 @@
               </el-col>
             </el-row>
             <div class="form-actions">
+              <el-button type="info" icon="el-icon-data-analysis" @click="openStats">查看统计</el-button>
               <el-button type="warning" :loading="generating" @click="regenerate">
                 {{ generating ? '生成中...' : '重新生成数据' }}
               </el-button>
@@ -93,7 +94,8 @@
             <span class="hint-file" v-if="fileName">当前展示：{{ fileName }}</span>
           </div>
           <div class="summary-row" v-else>
-            共 <b>{{ total }}</b> 条记录
+            <span>共 <b>{{ total }}</b> 条记录</span>
+            <span class="gen-time" v-if="generatedAt">数据生成时间：{{ generatedAt }}</span>
           </div>
           <el-table
             :data="rows"
@@ -110,10 +112,10 @@
             <el-table-column prop="料品编码" label="料品编码" min-width="160" show-overflow-tooltip sortable="custom" />
             <el-table-column prop="料品名称" label="料品名称" min-width="110" show-overflow-tooltip sortable="custom" />
             <el-table-column prop="料品规格" label="料品规格" min-width="190" show-overflow-tooltip sortable="custom" />
-            <el-table-column prop="工序数" label="工序数" width="80" align="center" sortable="custom">
+            <el-table-column prop="工序数" label="工序数" width="110" align="center" sortable="custom">
               <template #default="s">{{ s.row.工序数 || '-' }}</template>
             </el-table-column>
-            <el-table-column prop="已报工工序数" label="已报工工序数" width="105" align="center" sortable="custom">
+            <el-table-column prop="已报工工序数" label="已报工工序数" width="140" align="center" sortable="custom">
               <template #default="s">{{ s.row.已报工工序数 || '-' }}</template>
             </el-table-column>
             <el-table-column prop="前工序" label="前工序" min-width="180" show-overflow-tooltip sortable="custom">
@@ -121,7 +123,7 @@
             </el-table-column>
             <el-table-column prop="本工序" label="本工序" min-width="180" show-overflow-tooltip sortable="custom" />
             <el-table-column prop="异常原因" label="异常原因" min-width="170" show-overflow-tooltip sortable="custom" />
-            <el-table-column prop="差值" label="差值" width="95" align="center" sortable="custom">
+            <el-table-column prop="差值" label="差值" width="130" align="center" sortable="custom">
               <template #default="s">{{ s.row.差值 || '-' }}</template>
             </el-table-column>
             <el-table-column prop="异常车间" label="异常车间" min-width="140" show-overflow-tooltip sortable="custom" />
@@ -144,6 +146,74 @@
         </div>
       </div>
     </div>
+
+    <!-- 查看统计弹窗：3 个分页对应 3 个 sheet -->
+    <el-dialog
+      title="查看统计"
+      :visible.sync="statsVisible"
+      width="1000px"
+      top="6vh"
+      append-to-body
+    >
+      <el-tabs v-model="statsTab" @tab-click="loadStats">
+        <el-tab-pane
+          v-for="t in statsTabs"
+          :key="t.type"
+          :label="t.title"
+          :name="t.type"
+        />
+      </el-tabs>
+
+      <div class="stats-meta" v-if="statsFile">
+        数据来源：{{ statsFile }}
+        <span v-if="statsGeneratedAt">（生成于 {{ statsGeneratedAt }}）</span>
+      </div>
+
+      <el-table
+        :data="statsRows"
+        v-loading="statsLoading"
+        border
+        stripe
+        size="small"
+        max-height="420"
+        style="width: 100%"
+        :header-cell-style="{ background: '#eef1f6', color: '#606266' }"
+      >
+        <el-table-column type="index" label="序号" width="60" align="center" :index="statsIndexMethod" />
+        <el-table-column prop="车间" label="车间" min-width="130" show-overflow-tooltip />
+        <el-table-column prop="前工序" label="前工序" min-width="150" show-overflow-tooltip>
+          <template #default="s">{{ s.row.前工序 || '-' }}</template>
+        </el-table-column>
+        <el-table-column prop="工序" label="工序" min-width="130" show-overflow-tooltip>
+          <template #default="s">{{ s.row.工序 || '-' }}</template>
+        </el-table-column>
+        <el-table-column prop="工单数量" label="工单数量" width="100" align="center">
+          <template #default="s">{{ statCell(s.row.工单数量) }}</template>
+        </el-table-column>
+        <el-table-column prop="计划产量汇总" label="计划产量汇总" width="120" align="center">
+          <template #default="s">{{ statCell(s.row.计划产量汇总) }}</template>
+        </el-table-column>
+      </el-table>
+
+      <div class="stats-pagination">
+        <el-pagination
+          background
+          small
+          layout="total, sizes, prev, pager, next"
+          :total="statsTotal"
+          :current-page="statsPage"
+          :page-sizes="[50, 100, 200]"
+          :page-size="statsPageSize"
+          @size-change="handleStatsSizeChange"
+          @current-change="handleStatsPageChange"
+        />
+      </div>
+
+      <div slot="footer">
+        <el-button type="primary" :loading="statsExporting" @click="exportStats">导出当前分页</el-button>
+        <el-button @click="statsVisible = false">关闭</el-button>
+      </div>
+    </el-dialog>
   </Layout>
 </template>
 
@@ -153,9 +223,9 @@ import Layout from '@/components/Layout.vue'
 
 // 路由 -> 后端异常类型 + 页面标题
 const TYPE_CONFIG = {
-  deliveredNotReported: { type: 'delivered', title: '已落货未报工' },
-  timeEarly: { type: 'timeEarly', title: '后工序报工时间早于前工序' },
-  qtyMore: { type: 'qtyMore', title: '后工序报工数量大于前工序' }
+  deliveredNotReported: { type: 'delivered', title: '已落货未完成' },
+  timeEarly: { type: 'timeEarly', title: '本工序报工时间早于前工序' },
+  qtyMore: { type: 'qtyMore', title: '本工序报工数量多于前工序' }
 }
 
 const TEXT_KEYS = ['订单批号', '料品编码', '料品名称', '料品规格', '前工序', '本工序', '异常车间']
@@ -185,7 +255,17 @@ export default {
         订单批号: '', 料品编码: '', 料品名称: '', 料品规格: '',
         前工序: '', 本工序: '', 异常车间: ''
       },
-      deliveryRange: []
+      deliveryRange: [],
+      statsVisible: false,
+      statsLoading: false,
+      statsExporting: false,
+      statsTab: 'timeEarly',
+      statsRows: [],
+      statsTotal: 0,
+      statsPage: 1,
+      statsPageSize: 50,
+      statsFile: '',
+      statsGeneratedAt: ''
     }
   },
   computed: {
@@ -198,6 +278,14 @@ export default {
     },
     pageTitle() {
       return (TYPE_CONFIG[this.routeKey] || TYPE_CONFIG.deliveredNotReported).title
+    },
+    // 统计弹窗的 3 个分页，默认选中当前页面对应的分页
+    statsTabs() {
+      return [
+        { type: 'timeEarly', title: '本工序报工时间早于前工序' },
+        { type: 'qtyMore', title: '本工序报工数量多于前工序' },
+        { type: 'delivered', title: '已落货未完成' }
+      ]
     }
   },
   watch: {
@@ -407,6 +495,86 @@ export default {
       this.page = 1
       this.loadData()
     },
+    // ---- 查看统计 ----
+    openStats() {
+      // 默认停在当前页面对应的分页
+      const cur = TYPE_CONFIG[this.routeKey]
+      this.statsTab = cur ? cur.type : 'timeEarly'
+      this.statsPage = 1
+      this.statsVisible = true
+      this.loadStats()
+    },
+    async loadStats() {
+      this.statsLoading = true
+      try {
+        const res = await axios.get('/api/processReportException/stats', {
+          params: {
+            异常类型: this.statsTab,
+            page: this.statsPage,
+            page_size: this.statsPageSize
+          }
+        })
+        if (res.data?.status === 'empty') {
+          this.statsRows = []
+          this.statsTotal = 0
+          this.statsFile = res.data.file || ''
+          this.$message.info(res.data.message || '暂无数据')
+          return
+        }
+        this.statsRows = res.data?.data?.rows || []
+        this.statsTotal = res.data?.data?.total || 0
+        this.statsFile = res.data.file || ''
+        this.statsGeneratedAt = res.data.generated_at || ''
+      } catch (e) {
+        const msg = e?.response?.data?.detail || e.message || '未知错误'
+        this.$message.error('加载统计失败：' + msg)
+      } finally {
+        this.statsLoading = false
+      }
+    },
+    statsIndexMethod(index) {
+      return (this.statsPage - 1) * this.statsPageSize + index + 1
+    },
+    // 统计表格单元格：空值统一显示 '-'（Vue 2 模板不支持 ?? 运算符）
+    statCell(v) {
+      return v === null || v === undefined || v === '' ? '-' : v
+    },
+    handleStatsPageChange(p) {
+      this.statsPage = p
+      this.loadStats()
+    },
+    handleStatsSizeChange(sz) {
+      this.statsPageSize = sz
+      this.statsPage = 1
+      this.loadStats()
+    },
+    async exportStats() {
+      this.statsExporting = true
+      try {
+        const XLSX = await import('xlsx')
+        // 拉当前分页的全量数据（page_size 上限 500）
+        const res = await axios.get('/api/processReportException/stats', {
+          params: { 异常类型: this.statsTab, page: 1, page_size: 500 }
+        })
+        const rows = res.data?.data?.rows || []
+        if (!rows.length) {
+          this.$message.warning('没有可导出的数据')
+          return
+        }
+        const cols = ['车间', '前工序', '工序', '工单数量', '计划产量汇总']
+        const data = rows.map(r => cols.map(c => (r[c] === null || r[c] === undefined ? '' : r[c])))
+        const tabTitle = (this.statsTabs.find(t => t.type === this.statsTab) || {}).title || '统计'
+        const ws = XLSX.utils.aoa_to_sheet([cols, ...data])
+        const wb = XLSX.utils.book_new()
+        XLSX.utils.book_append_sheet(wb, ws, tabTitle.slice(0, 31))
+        XLSX.writeFile(wb, `${tabTitle}_${new Date().toISOString().slice(0, 10)}.xlsx`)
+        this.$message.success('导出成功')
+      } catch (e) {
+        this.$message.error('导出失败：' + (e.message || '未知错误'))
+      } finally {
+        this.statsExporting = false
+      }
+    },
     async exportExcel() {
       this.exporting = true
       try {
@@ -473,12 +641,33 @@ export default {
 }
 
 .summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 10px;
   font-size: 13px;
   color: #606266;
 }
 
+.gen-time {
+  font-size: 12px;
+  color: #909399;
+}
+
 .pagination-row {
+  margin-top: 12px;
+  text-align: right;
+}
+
+.stats-meta {
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.stats-pagination {
   margin-top: 12px;
   text-align: right;
 }

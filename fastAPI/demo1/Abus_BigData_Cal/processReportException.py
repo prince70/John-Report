@@ -25,11 +25,21 @@ OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 
 SHEET_NAME = "异常汇总"
 
+# 【查看统计】弹窗的三个分页：key -> Excel sheet 名
+STAT_SHEETS = {
+    "timeEarly": "本工序报工时间早于前工序",
+    "qtyMore": "本工序报工数量多于前工序",
+    "delivered": "已落货未完成",
+}
+
+STAT_COLUMNS = ["车间", "前工序", "工序", "工单数量", "计划产量汇总"]
+
 # 页面对应的 Excel【异常原因】取值
+# 值为元组：exe 生成器先后用过「后工序/本工序」两种措辞，全部兼容以防措辞再变
 TYPE_MAP = {
-    "delivered": "已落货未完成",   # 页面：已落货未报工
-    "timeEarly": "后工序报工时间早于前工序",
-    "qtyMore": "后工序报工数量多于前工序",
+    "delivered": ("已落货未完成",),
+    "timeEarly": ("本工序报工时间早于前工序", "后工序报工时间早于前工序"),
+    "qtyMore": ("本工序报工数量多于前工序", "后工序报工数量多于前工序"),
 }
 
 # 表格展示的列
@@ -200,13 +210,22 @@ def _clean(row: dict) -> dict:
     return out
 
 
+def _clean_stat(row: dict) -> dict:
+    """统计弹窗 5 列的清洗；注意不能复用 _clean（它只认 DISPLAY_COLUMNS）"""
+    out = {}
+    for col in STAT_COLUMNS:
+        v = row.get(col)
+        out[col] = _fmt_num(v) if col in ("工单数量", "计划产量汇总") else _fmt_text(v)
+    return out
+
+
 def _apply_filters(df: pd.DataFrame, exception_type: str, params: dict) -> pd.DataFrame:
-    target = TYPE_MAP.get(exception_type)
-    if target is None:
+    targets = TYPE_MAP.get(exception_type)
+    if not targets:
         raise HTTPException(status_code=400, detail=f"未知的异常类型：{exception_type}")
 
     reason = df["异常原因"].astype(str).str.strip()
-    out = df[reason == target]
+    out = df[reason.isin(targets)]
 
     for col in TEXT_FILTERS:
         val = (params.get(col) or "").strip()
@@ -322,6 +341,54 @@ def get_options(exception_type: str = Query("delivered", alias="异常类型")):
         "status": "success",
         "data": data,
         "file": os.path.basename(path),
+    }
+
+
+@router.get("/processReportException/stats")
+def stats(
+    异常类型: str = Query(..., alias="异常类型"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
+):
+    """【查看统计】弹窗：读 output 最新 Excel 的对应 sheet，只返回指定 5 列"""
+    sheet_name = STAT_SHEETS.get(异常类型)
+    if not sheet_name:
+        raise HTTPException(status_code=400, detail=f"未知的统计类型：{异常类型}")
+
+    path = _latest_xlsx()
+    if not path:
+        return {
+            "status": "empty",
+            "message": "尚未生成报表，请点击“重新生成数据”",
+            "data": {"rows": [], "total": 0},
+            "file": None,
+        }
+
+    try:
+        df = pd.read_excel(path, sheet_name=sheet_name)
+    except ValueError:
+        return {
+            "status": "empty",
+            "message": f"当前报表缺少「{sheet_name}」工作表",
+            "data": {"rows": [], "total": 0},
+            "file": os.path.basename(path),
+        }
+
+    df.columns = [str(c).strip() for c in df.columns]
+    for col in STAT_COLUMNS:
+        if col not in df.columns:
+            df[col] = None
+    df = df[STAT_COLUMNS]
+
+    total = len(df)
+    start = (page - 1) * page_size
+    rows = [_clean_stat(r) for r in df.iloc[start:start + page_size].to_dict("records")]
+
+    return {
+        "status": "success",
+        "data": {"rows": rows, "total": total, "page": page, "page_size": page_size},
+        "file": os.path.basename(path),
+        "generated_at": datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M:%S"),
     }
 
 
