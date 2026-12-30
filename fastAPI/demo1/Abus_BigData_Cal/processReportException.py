@@ -34,6 +34,14 @@ STAT_SHEETS = {
 
 STAT_COLUMNS = ["车间", "前工序", "工序", "工单数量", "计划产量汇总"]
 
+# 统计弹窗中可筛选 / 可排序的列
+STAT_FILTER_COLUMNS = ["车间", "前工序", "工序"]
+STAT_SORT_COLUMNS = STAT_COLUMNS
+STAT_NUMERIC_COLUMNS = ["工单数量", "计划产量汇总"]
+
+# 统计 sheet 的读表缓存：path -> {sheet -> df}
+_stat_cache = {"path": None, "mtime": None, "size": None, "dfs": {}}
+
 # 页面对应的 Excel【异常原因】取值
 # 值为元组：exe 生成器先后用过「后工序/本工序」两种措辞，全部兼容以防措辞再变
 TYPE_MAP = {
@@ -215,8 +223,61 @@ def _clean_stat(row: dict) -> dict:
     out = {}
     for col in STAT_COLUMNS:
         v = row.get(col)
-        out[col] = _fmt_num(v) if col in ("工单数量", "计划产量汇总") else _fmt_text(v)
+        out[col] = _fmt_num(v) if col in STAT_NUMERIC_COLUMNS else _fmt_text(v)
     return out
+
+
+def _load_stat_sheet(path: str, sheet_name: str) -> Optional[pd.DataFrame]:
+    """读统计 sheet（按文件 mtime 缓存全部已读 sheet，避免每次重复解析大表）"""
+    st = os.stat(path)
+    with _lock:
+        if _stat_cache["path"] != path or _stat_cache["mtime"] != st.st_mtime or _stat_cache["size"] != st.st_size:
+            _stat_cache.update({"path": path, "mtime": st.st_mtime, "size": st.st_size, "dfs": {}})
+
+        if sheet_name in _stat_cache["dfs"]:
+            return _stat_cache["dfs"][sheet_name]
+
+    df = pd.read_excel(path, sheet_name=sheet_name)
+    df.columns = [str(c).strip() for c in df.columns]
+    for col in STAT_COLUMNS:
+        if col not in df.columns:
+            df[col] = None
+    df = df[STAT_COLUMNS]
+
+    with _lock:
+        _stat_cache["dfs"][sheet_name] = df
+    return df
+
+
+def _apply_stat_filters(df: pd.DataFrame, params: dict) -> pd.DataFrame:
+    """统计弹窗的三列模糊筛选"""
+    out = df
+    for col in STAT_FILTER_COLUMNS:
+        val = (params.get(col) or "").strip()
+        if val:
+            out = out[out[col].astype(str).str.contains(re.escape(val), case=False, na=False)]
+    return out
+
+
+def _apply_stat_sort(df: pd.DataFrame, sort_col: Optional[str], sort_dir: Optional[str]) -> pd.DataFrame:
+    """统计弹窗排序：数值列按数值，其余按字符串，空值排最后"""
+    if not sort_col or sort_col not in STAT_SORT_COLUMNS:
+        return df
+    if sort_dir not in ("ascending", "descending"):
+        return df
+
+    if sort_col in STAT_NUMERIC_COLUMNS:
+        num = df[sort_col].astype(str).str.replace(r"[^0-9.\-]", "", regex=True)
+        key = pd.to_numeric(num, errors="coerce")
+    else:
+        key = df[sort_col].astype(str)
+
+    return df.assign(_sort_key=key).sort_values(
+        by="_sort_key",
+        ascending=(sort_dir == "ascending"),
+        na_position="last",
+        kind="stable",
+    ).drop(columns=["_sort_key"])
 
 
 def _apply_filters(df: pd.DataFrame, exception_type: str, params: dict) -> pd.DataFrame:
@@ -349,8 +410,16 @@ def stats(
     异常类型: str = Query(..., alias="异常类型"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
+    排序列: Optional[str] = Query(None),
+    排序方向: Optional[str] = Query(None),
+    车间: Optional[str] = Query(None),
+    前工序: Optional[str] = Query(None),
+    工序: Optional[str] = Query(None),
 ):
-    """【查看统计】弹窗：读 output 最新 Excel 的对应 sheet，只返回指定 5 列"""
+    """【查看统计】弹窗：读 output 最新 Excel 的对应 sheet，只返回指定 5 列
+
+    支持车间/前工序/工序三列模糊筛选，以及全部 5 列的升序/降序排序。
+    """
     sheet_name = STAT_SHEETS.get(异常类型)
     if not sheet_name:
         raise HTTPException(status_code=400, detail=f"未知的统计类型：{异常类型}")
@@ -365,7 +434,7 @@ def stats(
         }
 
     try:
-        df = pd.read_excel(path, sheet_name=sheet_name)
+        df = _load_stat_sheet(path, sheet_name)
     except ValueError:
         return {
             "status": "empty",
@@ -374,21 +443,45 @@ def stats(
             "file": os.path.basename(path),
         }
 
-    df.columns = [str(c).strip() for c in df.columns]
-    for col in STAT_COLUMNS:
-        if col not in df.columns:
-            df[col] = None
-    df = df[STAT_COLUMNS]
+    filtered = _apply_stat_filters(df, {"车间": 车间, "前工序": 前工序, "工序": 工序})
+    filtered = _apply_stat_sort(filtered, 排序列, 排序方向)
 
-    total = len(df)
+    total = len(filtered)
     start = (page - 1) * page_size
-    rows = [_clean_stat(r) for r in df.iloc[start:start + page_size].to_dict("records")]
+    rows = [_clean_stat(r) for r in filtered.iloc[start:start + page_size].to_dict("records")]
 
     return {
         "status": "success",
         "data": {"rows": rows, "total": total, "page": page, "page_size": page_size},
         "file": os.path.basename(path),
         "generated_at": datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+
+@router.get("/processReportException/stats-options")
+def stats_options(异常类型: str = Query(..., alias="异常类型")):
+    """统计弹窗的下拉选项：车间 / 前工序 / 工序 的去重值"""
+    sheet_name = STAT_SHEETS.get(异常类型)
+    if not sheet_name:
+        raise HTTPException(status_code=400, detail=f"未知的统计类型：{异常类型}")
+
+    path = _latest_xlsx()
+    if not path:
+        return {"status": "success", "data": {c: [] for c in STAT_FILTER_COLUMNS}, "file": None}
+
+    try:
+        df = _load_stat_sheet(path, sheet_name)
+    except ValueError:
+        return {"status": "success", "data": {c: [] for c in STAT_FILTER_COLUMNS}, "file": os.path.basename(path)}
+
+    data = {}
+    for col in STAT_FILTER_COLUMNS:
+        vals = sorted({str(v).strip() for v in df[col].dropna().unique() if str(v).strip() and str(v).strip() != "-"})
+        data[col] = vals
+    return {
+        "status": "success",
+        "data": data,
+        "file": os.path.basename(path),
     }
 
 

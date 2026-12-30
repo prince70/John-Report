@@ -155,7 +155,7 @@
       top="6vh"
       append-to-body
     >
-      <el-tabs v-model="statsTab" @tab-click="loadStats">
+      <el-tabs v-model="statsTab" @tab-click="handleStatsTabChange">
         <el-tab-pane
           v-for="t in statsTabs"
           :key="t.type"
@@ -169,28 +169,62 @@
         <span v-if="statsGeneratedAt">（生成于 {{ statsGeneratedAt }}）</span>
       </div>
 
+      <!-- 筛选：车间 / 前工序 / 工序 -->
+      <div class="stats-filters">
+        <el-form @submit.native.prevent="searchStats" size="small" label-width="70px">
+          <el-row :gutter="12">
+            <el-col :span="8">
+              <el-form-item label="车间">
+                <el-select v-model="statsFilters.车间" placeholder="全部" filterable clearable style="width: 100%">
+                  <el-option v-for="o in statsOptions.车间" :key="o" :label="o" :value="o" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="前工序">
+                <el-select v-model="statsFilters.前工序" placeholder="全部" filterable clearable style="width: 100%">
+                  <el-option v-for="o in statsOptions.前工序" :key="o" :label="o" :value="o" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="工序">
+                <el-select v-model="statsFilters.工序" placeholder="全部" filterable clearable style="width: 100%">
+                  <el-option v-for="o in statsOptions.工序" :key="o" :label="o" :value="o" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+          </el-row>
+          <div class="stats-filter-actions">
+            <el-button type="primary" size="mini" :loading="statsLoading" @click="searchStats">查询</el-button>
+            <el-button size="mini" @click="resetStatsFilters">重置</el-button>
+          </div>
+        </el-form>
+      </div>
+
       <el-table
         :data="statsRows"
         v-loading="statsLoading"
         border
         stripe
         size="small"
-        max-height="420"
+        max-height="380"
         style="width: 100%"
         :header-cell-style="{ background: '#eef1f6', color: '#606266' }"
+        @sort-change="handleStatsSortChange"
       >
         <el-table-column type="index" label="序号" width="60" align="center" :index="statsIndexMethod" />
-        <el-table-column prop="车间" label="车间" min-width="130" show-overflow-tooltip />
-        <el-table-column prop="前工序" label="前工序" min-width="150" show-overflow-tooltip>
+        <el-table-column prop="车间" label="车间" min-width="130" show-overflow-tooltip sortable="custom" />
+        <el-table-column prop="前工序" label="前工序" min-width="150" show-overflow-tooltip sortable="custom">
           <template #default="s">{{ s.row.前工序 || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="工序" label="工序" min-width="130" show-overflow-tooltip>
+        <el-table-column prop="工序" label="工序" min-width="130" show-overflow-tooltip sortable="custom">
           <template #default="s">{{ s.row.工序 || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="工单数量" label="工单数量" width="100" align="center">
+        <el-table-column prop="工单数量" label="工单数量" width="110" align="center" sortable="custom">
           <template #default="s">{{ statCell(s.row.工单数量) }}</template>
         </el-table-column>
-        <el-table-column prop="计划产量汇总" label="计划产量汇总" width="120" align="center">
+        <el-table-column prop="计划产量汇总" label="计划产量汇总" width="130" align="center" sortable="custom">
           <template #default="s">{{ statCell(s.row.计划产量汇总) }}</template>
         </el-table-column>
       </el-table>
@@ -210,7 +244,7 @@
       </div>
 
       <div slot="footer">
-        <el-button type="primary" :loading="statsExporting" @click="exportStats">导出当前分页</el-button>
+        <el-button type="primary" :loading="statsExporting" @click="exportStats">导出当前筛选结果</el-button>
         <el-button @click="statsVisible = false">关闭</el-button>
       </div>
     </el-dialog>
@@ -265,7 +299,11 @@ export default {
       statsPage: 1,
       statsPageSize: 50,
       statsFile: '',
-      statsGeneratedAt: ''
+      statsGeneratedAt: '',
+      statsSortProp: '',
+      statsSortOrder: '',
+      statsFilters: { 车间: '', 前工序: '', 工序: '' },
+      statsOptions: { 车间: [], 前工序: [], 工序: [] }
     }
   },
   computed: {
@@ -500,19 +538,77 @@ export default {
       // 默认停在当前页面对应的分页
       const cur = TYPE_CONFIG[this.routeKey]
       this.statsTab = cur ? cur.type : 'timeEarly'
-      this.statsPage = 1
+      this.resetStatsState()
       this.statsVisible = true
       this.loadStats()
+      this.loadStatsOptions()
+    },
+    // 打开弹窗 / 关闭弹窗时重置分页、筛选、排序
+    resetStatsState() {
+      this.statsPage = 1
+      this.statsPageSize = 50
+      this.statsSortProp = ''
+      this.statsSortOrder = ''
+      this.statsFilters = { 车间: '', 前工序: '', 工序: '' }
+      this.statsRows = []
+      this.statsTotal = 0
+    },
+    resetStatsFilters() {
+      this.statsFilters = { 车间: '', 前工序: '', 工序: '' }
+      this.searchStats()
+    },
+    searchStats() {
+      this.statsPage = 1
+      this.loadStats()
+    },
+    // 切分页：下拉选项按 sheet 重新加载，筛选与排序清空
+    handleStatsTabChange() {
+      this.resetStatsState()
+      this.loadStatsOptions()
+      this.loadStats()
+    },
+    // 列排序：升序 -> 降序 -> 取消，回到第 1 页重新查询
+    handleStatsSortChange({ prop, order }) {
+      this.statsSortProp = order ? prop : ''
+      this.statsSortOrder = order || ''
+      this.statsPage = 1
+      this.loadStats()
+    },
+    buildStatsParams() {
+      const params = {
+        异常类型: this.statsTab,
+        page: this.statsPage,
+        page_size: this.statsPageSize
+      }
+      if (this.statsSortProp && this.statsSortOrder) {
+        params.排序列 = this.statsSortProp
+        params.排序方向 = this.statsSortOrder
+      }
+      Object.keys(this.statsFilters).forEach(k => {
+        if (this.statsFilters[k]) params[k] = this.statsFilters[k]
+      })
+      return params
+    },
+    async loadStatsOptions() {
+      try {
+        const res = await axios.get('/api/processReportException/stats-options', {
+          params: { 异常类型: this.statsTab }
+        })
+        const d = res.data?.data || {}
+        this.statsOptions = {
+          车间: d['车间'] || [],
+          前工序: d['前工序'] || [],
+          工序: d['工序'] || []
+        }
+      } catch (e) {
+        console.error('loadStatsOptions error:', e)
+      }
     },
     async loadStats() {
       this.statsLoading = true
       try {
         const res = await axios.get('/api/processReportException/stats', {
-          params: {
-            异常类型: this.statsTab,
-            page: this.statsPage,
-            page_size: this.statsPageSize
-          }
+          params: this.buildStatsParams()
         })
         if (res.data?.status === 'empty') {
           this.statsRows = []
@@ -552,11 +648,25 @@ export default {
       this.statsExporting = true
       try {
         const XLSX = await import('xlsx')
-        // 拉当前分页的全量数据（page_size 上限 500）
-        const res = await axios.get('/api/processReportException/stats', {
-          params: { 异常类型: this.statsTab, page: 1, page_size: 500 }
-        })
-        const rows = res.data?.data?.rows || []
+        // 导出全部筛选结果：用大 page_size 一次拉完（后端上限 500/页，故循环翻页）
+        const size = 500
+        const base = this.buildStatsParams()
+        delete base.page
+        delete base.page_size
+        let page = 1
+        let rows = []
+        let total = 0
+        while (true) {
+          const res = await axios.get('/api/processReportException/stats', {
+            params: { ...base, page, page_size: size }
+          })
+          if (res.data?.status === 'empty') break
+          const chunk = res.data?.data?.rows || []
+          total = res.data?.data?.total || 0
+          rows = rows.concat(chunk)
+          if (rows.length >= total || !chunk.length) break
+          page += 1
+        }
         if (!rows.length) {
           this.$message.warning('没有可导出的数据')
           return
@@ -568,7 +678,7 @@ export default {
         const wb = XLSX.utils.book_new()
         XLSX.utils.book_append_sheet(wb, ws, tabTitle.slice(0, 31))
         XLSX.writeFile(wb, `${tabTitle}_${new Date().toISOString().slice(0, 10)}.xlsx`)
-        this.$message.success('导出成功')
+        this.$message.success(`已导出 ${rows.length} 条`)
       } catch (e) {
         this.$message.error('导出失败：' + (e.message || '未知错误'))
       } finally {
@@ -665,6 +775,21 @@ export default {
   margin-bottom: 10px;
   font-size: 12px;
   color: #909399;
+}
+
+.stats-filters {
+  padding: 10px 10px 0;
+  margin-bottom: 8px;
+  background: #f7f9fc;
+  border-radius: 4px;
+}
+
+.stats-filters .el-form-item {
+  margin-bottom: 10px;
+}
+
+.stats-filter-actions {
+  padding: 0 0 10px 70px;
 }
 
 .stats-pagination {
