@@ -395,8 +395,9 @@ export default {
       this.exporting = true
       try {
         const XLSX = await import('xlsx')
-        const params = { ...this.buildParams(), page: 1, page_size: 100000 }
-        const res = await axios.get('/api/processReportException/query', { params })
+        // 走专用导出接口，不受 query 接口 500 条分页上限限制
+        const params = this.buildParams()
+        const res = await axios.get('/api/processReportException/export', { params })
         const rows = res.data?.data?.rows || []
         if (!rows.length) {
           this.$message.warning('没有可导出的数据')

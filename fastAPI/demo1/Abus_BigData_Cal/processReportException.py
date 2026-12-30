@@ -325,6 +325,45 @@ def get_options(exception_type: str = Query("delivered", alias="异常类型")):
     }
 
 
+@router.get("/processReportException/export")
+def export(
+    exception_type: str = Query(..., alias="异常类型"),
+    订单批号: Optional[str] = Query(None),
+    料品编码: Optional[str] = Query(None),
+    料品名称: Optional[str] = Query(None),
+    料品规格: Optional[str] = Query(None),
+    前工序: Optional[str] = Query(None),
+    本工序: Optional[str] = Query(None),
+    异常车间: Optional[str] = Query(None),
+    交期开始: Optional[str] = Query(None),
+    交期结束: Optional[str] = Query(None),
+):
+    """导出全部筛选结果，不分页（区别于 query 接口的 500 条上限）"""
+    path = _latest_xlsx()
+    if not path:
+        return {
+            "status": "empty",
+            "message": "尚未生成报表，请点击“重新生成数据”",
+            "data": {"rows": [], "total": 0},
+            "file": None,
+        }
+
+    params = {
+        "订单批号": 订单批号, "料品编码": 料品编码, "料品名称": 料品名称,
+        "料品规格": 料品规格, "前工序": 前工序, "本工序": 本工序,
+        "异常车间": 异常车间, "交期开始": 交期开始, "交期结束": 交期结束,
+    }
+    filtered = _apply_filters(_load_df(path), exception_type, params)
+    rows = [_clean(r) for r in filtered.to_dict("records")]
+
+    return {
+        "status": "success",
+        "data": {"rows": rows, "total": len(rows)},
+        "file": os.path.basename(path),
+        "generated_at": datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+
 @router.get("/processReportException/query")
 def query(
     exception_type: str = Query(..., alias="异常类型"),
