@@ -1,26 +1,35 @@
 @echo off
-chcp 65001 >nul
-REM Е┬═И≥╓Ц─▄Ф╞▐Е╓╘ 7:30 Х┤╙Е┼╗Ф┴╖Х║▄Ф┼╔Х║╗ exeЦ─█Г └Х╝║Е┬▓Д╩╩Е┼║
+chcp 936 >nul
+REM ============================================================
+REM  и╬ЁЩ║╦ц©лЛ 7:30 вт╤╞ж╢пп╠╗╠М exe║╧╣д╪ф╩╝хннЯ
+REM  сц╥╗ё╨ср╪Э╠╬нд╪Чё╛я║║╦рт╧эюМт╠иМ╥щткпп║╧
+REM ============================================================
 set "TASK_NAME=JohnReport_Daily_Refresh"
 
 schtasks /Query /TN "%TASK_NAME%" >nul 2>&1
-if errorlevel 1 (
-    echo [Ф▐░Г╓╨] Ф╡║Ф°┴Ф┴╬Е┬╟Х╝║Е┬▓Д╩╩Е┼║О╪ %TASK_NAME%
-    echo        Е▐╞Х┐╫Д╩▌Ф°╙Е┬⌡Е╩╨О╪▄Ф┬√Е╥╡Х╒╚Е┬═И≥╓
-    pause
-    exit /b 0
-)
+if errorlevel 1 goto not_found
 
-echo Е█ЁЕ╟├Е┬═И≥╓Х╝║Е┬▓Д╩╩Е┼║О╪ %TASK_NAME%
+echo ╪╢╫╚и╬ЁЩ╪ф╩╝хннЯ %TASK_NAME%
 schtasks /Delete /TN "%TASK_NAME%" /F
-
-if errorlevel 1 (
-    echo.
-    echo [Е╓╠Х╢╔] Е┬═И≥╓Е╓╠Х╢╔О╪▄Х╞╥Д╩╔Ц─▄Г╝║Г░├Е▒≤Х╨╚Д╩╫Ц─█Х©░Х║▄Ф°╛Х└ Ф°╛
-    pause
-    exit /b 1
-)
+if errorlevel 1 goto del_failed
 
 echo.
-echo [Ф┬░Е┼÷] Х╝║Е┬▓Д╩╩Е┼║Е╥╡Е┬═И≥╓
+echo [Ёи╧╕] ╪ф╩╝хннЯряи╬ЁЩ
+echo.
 pause
+exit /b 0
+
+:not_found
+echo [лАй╬] ц╩спур╣╫╪ф╩╝хннЯ %TASK_NAME%
+echo        ©идэ╢сн╢╢╢╫╗ё╛╩Рря╠╩и╬ЁЩ
+echo.
+pause
+exit /b 0
+
+:del_failed
+echo.
+echo [й╖╟э] и╬ЁЩй╖╟эё╛гКрт╧эюМт╠иМ╥щткпп╠╬╫е╠╬
+echo        ╡ывВ ср╪Э╠╬нд╪Ч х╩╨Ся║ рт╧эюМт╠иМ╥щткпп
+echo.
+pause
+exit /b 1

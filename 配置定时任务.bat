@@ -1,117 +1,127 @@
 @echo off
-chcp 65001 >nul
+chcp 936 >nul
 setlocal enabledelayedexpansion
 REM ============================================================
-REM  é…ç½®ã€Œæ¯å¤© 7:30 è‡ªåŠ¨æ‰§è¡ŒæŠ¥è¡¨ exeã€çš„ Windows è®¡åˆ’ä»»åŠ¡
-REM  ç”¨æ³•ï¼šå³é”®ã€Œä»¥ç®¡ç†å‘˜èº«ä»½è¿è¡Œã€æœ¬è„šæœ¬
-REM  å¸è½½ï¼šè¿è¡Œã€Œåˆ é™¤å®šæ—¶ä»»åŠ¡.batã€
-REM  ä¾èµ–ï¼šåŒç›®å½•ä¸‹çš„ã€Œå®šæ—¶è§¦å‘æŠ¥è¡¨.batã€ï¼ˆè®¡åˆ’ä»»åŠ¡å®é™…è°ƒç”¨å®ƒï¼‰
+REM  ÅäÖÃ¡¸Ã¿Ìì 7:30 ×Ô¶¯Ö´ĞĞ±¨±í exe¡¹µÄ Windows ¼Æ»®ÈÎÎñ
+REM  ÓÃ·¨£ºÓÒ¼ü±¾ÎÄ¼ş£¬Ñ¡¡¸ÒÔ¹ÜÀíÔ±Éí·İÔËĞĞ¡¹
+REM  Ğ¶ÔØ£ºÔËĞĞÍ¬Ä¿Â¼ÏÂµÄ¡¸É¾³ı¶¨Ê±ÈÎÎñ.bat¡¹
+REM  ÒÀÀµ£ºÍ¬Ä¿Â¼ÏÂµÄ¡¸¶¨Ê±´¥·¢±¨±í.bat¡¹£¨¼Æ»®ÈÎÎñÊµ¼Êµ÷ÓÃËü£©
+REM
+REM  ÊµÏÖËµÃ÷£ºÈ«³ÌÊ¹ÓÃ goto ±âÆ½½á¹¹£¬²»ÓÃ if ( ) À¨ºÅ¿é¡£
+REM  À¨ºÅ¿éÄÚº¬È«½ÇÃ°ºÅ¡¢¹ÜµÀµÈ×Ö·ûÊ± cmd ½âÎö»á±¨´í
+REM  £¨µäĞÍ±¨´í¡¸´ËÊ±²»Ó¦ÓĞ :¡£¡¹£©£¬±âÆ½½á¹¹¿É¹æ±Ü¡£
 REM ============================================================
 
 set "TASK_NAME=JohnReport_Daily_Refresh"
-set "TRIGGER_BAT=%~dp0å®šæ—¶è§¦å‘æŠ¥è¡¨.bat"
+set "TRIGGER_BAT=%~dp0¶¨Ê±´¥·¢±¨±í.bat"
 set "PORT=8092"
 
 echo.
 echo ============================================================
-echo  æ­£åœ¨åˆ›å»ºè®¡åˆ’ä»»åŠ¡ï¼š%TASK_NAME%
-echo  æ‰§è¡Œæ—¶é—´ï¼šæ¯å¤© 07:30
-echo  åŠ¨ä½œï¼šè°ƒç”¨ã€Œå®šæ—¶è§¦å‘æŠ¥è¡¨.batã€è§¦å‘æŠ¥è¡¨ç”Ÿæˆ
+echo  ÕıÔÚ´´½¨¼Æ»®ÈÎÎñ %TASK_NAME%
+echo  Ö´ĞĞÊ±¼ä Ã¿Ìì 07:30
+echo  ¶¯×÷ µ÷ÓÃ¡¸¶¨Ê±´¥·¢±¨±í.bat¡¹´¥·¢±¨±íÉú³É
 echo ============================================================
 echo.
 
-REM ---- å‰ç½®æ£€æŸ¥ï¼šè§¦å‘è„šæœ¬æ˜¯å¦å­˜åœ¨ ----
-if not exist "%TRIGGER_BAT%" (
-    echo [å¤±è´¥] æ‰¾ä¸åˆ°ã€Œå®šæ—¶è§¦å‘æŠ¥è¡¨.batã€
-    echo        è¯·ç¡®è®¤æœ¬è„šæœ¬ä¸è¯¥æ–‡ä»¶ä½äºåŒä¸€ç›®å½•
-    echo.
-    pause
-    exit /b 1
-)
+if not exist "%TRIGGER_BAT%" goto missing_trigger
+echo [OK] ´¥·¢½Å±¾´æÔÚ
+goto check_service
 
-REM ---- å‰ç½®æ£€æŸ¥ï¼šæœåŠ¡æ˜¯å¦åœ¨è·‘ï¼ˆä¸åœ¨è·‘åˆ™ä»»åŠ¡è°ƒç”¨ä¼šå¤±è´¥ï¼‰----
+:missing_trigger
+echo [Ê§°Ü] ÕÒ²»µ½¡¸¶¨Ê±´¥·¢±¨±í.bat¡¹
+echo        ÇëÈ·ÈÏ±¾½Å±¾Óë¸ÃÎÄ¼şÎ»ÓÚÍ¬Ò»Ä¿Â¼
+echo.
+pause
+exit /b 1
+
+:check_service
 netstat -ano | findstr "LISTENING" | findstr /R ":%PORT% " >nul 2>&1
-if errorlevel 1 (
-    echo [è­¦å‘Š] æ£€æµ‹åˆ° %PORT% ç«¯å£æ²¡æœ‰æœåŠ¡åœ¨ç›‘å¬
-    echo        å®šæ—¶ä»»åŠ¡éœ€è¦æœåŠ¡å¤„äºè¿è¡ŒçŠ¶æ€æ‰èƒ½ç”Ÿæ•ˆ
-    echo        è¯·å…ˆæ‰§è¡Œï¼šwscript éšè—å¯åŠ¨.vbs
-    echo.
-    set /p CONTINUE=ä»è¦ç»§ç»­åˆ›å»ºå—ï¼Ÿ(Y=ç»§ç»­ / å…¶ä»–é”®=å–æ¶ˆ): 
-    if /i not "!CONTINUE!"=="Y" goto end
-    echo.
-)
+if errorlevel 1 goto svc_down
+echo [OK] ºó¶Ë·şÎñÔËĞĞÖĞ£¬¶Ë¿Ú %PORT%
+goto create_task
 
-REM ---- æ¸…ç†åŒåæ—§ä»»åŠ¡ ----
+:svc_down
+echo [¾¯¸æ] ¼ì²âµ½ %PORT% ¶Ë¿ÚÃ»ÓĞ·şÎñÔÚ¼àÌı
+echo        ¶¨Ê±ÈÎÎñµ½µã»áµ÷ÓÃºó¶Ë½Ó¿Ú£¬·şÎñÃ»ÆğÀ´¾Í»áÊ§°Ü
+echo        ½¨ÒéÏÈË«»÷¡¸Òş²ØÆô¶¯.vbs¡¹Æô¶¯·şÎñ
+echo.
+set /p CONTINUE=ÈÔÒª¼ÌĞø´´½¨Âğ ÊäÈë Y ¼ÌĞø£¬ÆäËû¼üÈ¡Ïû
+if /i not "!CONTINUE!"=="Y" goto end
+echo.
+
+:create_task
 schtasks /Query /TN "%TASK_NAME%" >nul 2>&1
-if not errorlevel 1 (
-    echo [æç¤º] å·²å­˜åœ¨åŒåä»»åŠ¡ï¼Œå…ˆåˆ é™¤æ—§ä»»åŠ¡...
-    schtasks /Delete /TN "%TASK_NAME%" /F >nul
-)
+if errorlevel 1 goto do_create
+echo [ÌáÊ¾] ÒÑ´æÔÚÍ¬ÃûÈÎÎñ£¬ÏÈÉ¾³ı¾ÉÈÎÎñ...
+schtasks /Delete /TN "%TASK_NAME%" /F >nul
 
-REM ---- åˆ›å»ºè®¡åˆ’ä»»åŠ¡ ----
-REM æ³¨æ„ï¼š/TR ç›´æ¥æŒ‡å‘ bat æ–‡ä»¶ï¼Œé¿å…åœ¨å‘½ä»¤è¡Œé‡ŒåµŒå¥—å¼•å·å¯¼è‡´å‘½ä»¤æŸå
+:do_create
+REM /TR Ö±½ÓÖ¸Ïò bat ÎÄ¼ş£¬±ÜÃâÔÚÃüÁîĞĞÀïÇ¶Ì×ÒıºÅµ¼ÖÂÃüÁîËğ»µ
 schtasks /Create /TN "%TASK_NAME%" /TR "\"%TRIGGER_BAT%\"" /SC DAILY /ST 07:30 /F
-
-if errorlevel 1 (
-    echo.
-    echo [å¤±è´¥] åˆ›å»ºè®¡åˆ’ä»»åŠ¡å¤±è´¥
-    echo        è¯·ä»¥ã€Œç®¡ç†å‘˜èº«ä»½ã€é‡æ–°è¿è¡Œæœ¬è„šæœ¬ï¼ˆå³é”® -^> ä»¥ç®¡ç†å‘˜èº«ä»½è¿è¡Œï¼‰
-    echo.
-    pause
-    exit /b 1
-)
+if errorlevel 1 goto create_failed
 
 echo.
-echo [æˆåŠŸ] è®¡åˆ’ä»»åŠ¡å·²åˆ›å»º
+echo [³É¹¦] ¼Æ»®ÈÎÎñÒÑ´´½¨
 echo.
 echo ------------------------------------------------------------
-echo  åç»­ç®¡ç†ï¼š
-echo    æŸ¥çœ‹ä»»åŠ¡ï¼š  schtasks /Query /TN "%TASK_NAME%" /V
-echo    ç«‹å³æµ‹è¯•ï¼š  schtasks /Run /TN "%TASK_NAME%"
-echo    æ‰‹åŠ¨åˆ é™¤ï¼š  schtasks /Delete /TN "%TASK_NAME%" /F
-echo    æˆ–è¿è¡Œæœ¬ç›®å½•ä¸‹çš„ã€Œåˆ é™¤å®šæ—¶ä»»åŠ¡.batã€
+echo  ºóĞø¹ÜÀí
+echo    ²é¿´ÈÎÎñ  schtasks /Query /TN "%TASK_NAME%" /V
+echo    Á¢¼´²âÊÔ  schtasks /Run /TN "%TASK_NAME%"
+echo    ÊÖ¶¯É¾³ı  schtasks /Delete /TN "%TASK_NAME%" /F
+echo    »òÔËĞĞ±¾Ä¿Â¼ÏÂµÄ¡¸É¾³ı¶¨Ê±ÈÎÎñ.bat¡¹
+echo    Í¼ĞÎ½çÃæ  Win + R ÊäÈë taskschd.msc
 echo ------------------------------------------------------------
 echo.
-echo [æé†’] æœåŠ¡éœ€å¤„äºè¿è¡ŒçŠ¶æ€ï¼Œå®šæ—¶ä»»åŠ¡æ‰èƒ½ç”Ÿæ•ˆ
-echo        å¯åŠ¨ï¼šwscript éšè—å¯åŠ¨.vbs
-echo.
+goto ask_test
 
-REM ---- åˆ›å»ºåè‡ªåŠ¨æµ‹è¯•ï¼šç«‹åˆ»è·‘ä¸€æ¬¡ï¼ŒéªŒè¯æ•´æ¡é“¾è·¯ ----
-set /p DO_TEST=æ˜¯å¦ç«‹å³æµ‹è¯•ä¸€æ¬¡ï¼Ÿ(Y=æµ‹è¯• / å…¶ä»–é”®=è·³è¿‡): 
+:create_failed
+echo.
+echo [Ê§°Ü] ´´½¨¼Æ»®ÈÎÎñÊ§°Ü
+echo        ÇëÒÔ¹ÜÀíÔ±Éí·İÖØĞÂÔËĞĞ±¾½Å±¾
+echo        ²Ù×÷ ÓÒ¼ü±¾ÎÄ¼ş È»ºóÑ¡ ÒÔ¹ÜÀíÔ±Éí·İÔËĞĞ
+echo.
+pause
+exit /b 1
+
+:ask_test
+set /p DO_TEST=ÊÇ·ñÁ¢¼´²âÊÔÒ»´Î ÊäÈë Y ²âÊÔ£¬»áÕæµÄÖØÅÜ exe Ô¼ 2-3 ·ÖÖÓ
 if /i not "!DO_TEST!"=="Y" goto end
 
 echo.
 echo ------------------------------------------------------------
-echo  æ­£åœ¨è§¦å‘ä¸€æ¬¡æµ‹è¯•ï¼ˆexe çº¦éœ€ 2-3 åˆ†é’Ÿï¼Œè¯·å‹¿å…³é—­æœ¬çª—å£ï¼‰...
+echo  ÕıÔÚ´¥·¢Ò»´Î²âÊÔ£¬exe Ô¼Ğè 2-3 ·ÖÖÓ£¬ÇëÎğ¹Ø±Õ±¾´°¿Ú
 echo ------------------------------------------------------------
 schtasks /Run /TN "%TASK_NAME%"
-
 echo.
-echo ç­‰å¾…æ‰§è¡Œç»“æœï¼Œæ¯ 15 ç§’æ£€æŸ¥ä¸€æ¬¡çŠ¶æ€...
+echo µÈ´ıÖ´ĞĞ½á¹û£¬Ã¿ 15 Ãë¼ì²éÒ»´Î×´Ì¬...
 timeout /t 10 /nobreak >nul
 
 set "DONE=0"
-for /L %%i in (1,1,16) do (
-    if "!DONE!"=="0" (
-        curl -s -m 10 "http://127.0.0.1:%PORT%/api/processReportException/run-status" > "%TEMP%\jr_st.json" 2>nul
-        findstr /C:"\"running\": false" "%TEMP%\jr_st.json" >nul 2>&1
-        if not errorlevel 1 (
-            set "DONE=1"
-            echo [å®Œæˆ] exe å·²æ‰§è¡Œç»“æŸ
-        ) else (
-            echo   ç¬¬ %%i æ¬¡æ£€æŸ¥ï¼šä»åœ¨ç”Ÿæˆä¸­...
-            timeout /t 15 /nobreak >nul
-        )
-    )
-)
-if "!DONE!"=="0" echo [æç¤º] ç­‰å¾…è¶…æ—¶ï¼Œè¯·ç¨åæ‰‹åŠ¨æŸ¥çœ‹ output ç›®å½•ç¡®è®¤ç»“æœ
+set "N=0"
+:poll_loop
+if "!DONE!"=="1" goto poll_exit
+set /a N+=1
+if !N! gtr 16 goto poll_exit
+curl -s -m 10 "http://127.0.0.1:%PORT%/api/processReportException/run-status" > "%TEMP%\jr_st.json" 2>nul
+type "%TEMP%\jr_st.json" 2>nul | findstr /C:"false" >nul 2>&1
+if not errorlevel 1 goto poll_done
+echo   µÚ !N! ´Î¼ì²é ÈÔÔÚÉú³ÉÖĞ...
+timeout /t 15 /nobreak >nul
+goto poll_loop
+
+:poll_done
+set "DONE=1"
+echo [Íê³É] exe ÒÑÖ´ĞĞ½áÊø
+
+:poll_exit
+if "!DONE!"=="0" echo [ÌáÊ¾] µÈ´ı³¬Ê±£¬ÇëÉÔºóÊÖ¶¯²é¿´ output Ä¿Â¼È·ÈÏ½á¹û
 
 echo.
-echo output ç›®å½•ä¸‹çš„æŠ¥è¡¨æ–‡ä»¶ï¼ˆæŒ‰æ—¶é—´å€’åºï¼‰ï¼š
+echo output Ä¿Â¼ÏÂµÄ±¨±íÎÄ¼ş£¬°´Ê±¼äµ¹Ğò
 dir /b /o-d "%~dp0fastAPI\ProcessReporting\output\*.xlsx" 2>nul
-
 echo.
-echo å¦‚éœ€æŸ¥çœ‹åç«¯æ—¥å¿—ï¼šnotepad "%~dp0logs\backend.log"
+echo ÈçĞè²é¿´ºó¶ËÈÕÖ¾ notepad "%~dp0logs\backend.log"
 
 :end
 echo.
